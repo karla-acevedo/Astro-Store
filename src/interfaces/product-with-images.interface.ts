@@ -9,6 +9,7 @@ export interface ProductWithImages {
   tags: string;
   title: string;
   type: string;
+  enabled: boolean;
   user: string;
   images: string;
 }

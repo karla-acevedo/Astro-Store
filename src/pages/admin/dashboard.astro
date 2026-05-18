@@ -1,6 +1,5 @@
 ---
 import MainLayout from '@/layouts/MainLayout.astro';
-
 import { actions } from 'astro:actions';
 import Pagination from '@/components/shared/Pagination.astro';
 import { Formatter } from '@/utils';
@@ -9,8 +8,9 @@ import ProductImage from '@/components/products/ProductImage.astro';
 const searchParams = Astro.url.searchParams;
 const pageParam = Number(searchParams.get('page') ?? 1);
 
-const { data, error } = await actions.getProductsByPage({
+const { data, error } = await Astro.callAction(actions.getProductsByPage, {
   page: pageParam,
+  includeDisabled: true,
 });
 
 if (error) {
@@ -25,12 +25,7 @@ const { products, totalPages } = data;
   <p>Listado de productos</p>
 
   <div class="flex justify-end">
-    <a
-      href="/admin/products/new"
-      class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition-all"
-    >
-      Nuevo Producto
-    </a>
+    <a href="/admin/products/new" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition-all">Nuevo Producto</a>
   </div>
 
   <table class="w-full mt-5">
@@ -40,37 +35,64 @@ const { products, totalPages } = data;
         <th class="text-left">Título</th>
         <th class="text-left">Precio</th>
         <th class="text-left">Inventario</th>
+        <th class="text-left">Estado</th>
+        <th class="text-left">Acciones</th>
       </tr>
     </thead>
 
     <tbody>
-      {
-        products.map((product) => (
-          <tr>
-            <td>
-              {/* TODO: Esto dará un error si no hay imágenes */}
-              <ProductImage
-                src={product.images.split(',')[0]}
-                alt={product.title}
-                className="w-16 h-16"
-              />
-            </td>
-            <td>
-              <a
-                class="hover:underline cursor-pointer"
-                href={`/admin/products/${product.slug}`}
-              >
-                {/* data-astro-prefetch="load" */}
-                {product.title}
-              </a>
-            </td>
-            <td>{Formatter.currency(product.price)}</td>
-            <td>{product.stock}</td>
-          </tr>
-        ))
-      }
+      {products.map((product) => (
+        <tr data-product-id={product.id}>
+          <td>
+            <ProductImage src={product.images.split(',')[0]} alt={product.title} className="w-16 h-16" />
+          </td>
+          <td>{product.title}</td>
+          <td>{Formatter.currency(product.price)}</td>
+          <td>{product.stock}</td>
+          <td>
+            <span class={`px-2 py-1 rounded text-xs font-bold ${product.enabled ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+              {product.enabled ? 'Activo' : 'Inactivo'}
+            </span>
+          </td>
+          <td>
+            <div class="flex gap-2">
+              <a href={`/admin/products/${product.slug}`} class="bg-blue-500 hover:bg-blue-700 text-white text-sm py-1 px-3 rounded">Editar</a>
+              <button data-id={product.id} class="btn-toggle bg-gray-600 hover:bg-gray-800 text-white text-sm py-1 px-3 rounded">
+                {product.enabled ? 'Deshabilitar' : 'Habilitar'}
+              </button>
+            </div>
+          </td>
+        </tr>
+      ))}
     </tbody>
   </table>
 
   <Pagination totalPages={totalPages} />
 </MainLayout>
+
+<script>
+  import { actions } from 'astro:actions';
+
+  document.addEventListener('astro:page-load', () => {
+    const toggleButtons = document.querySelectorAll('.btn-toggle');
+
+    toggleButtons.forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        if (!id) return;
+
+        const confirmation = confirm('¿Cambiar el estado de este producto?');
+        if (!confirmation) return;
+
+        const { error } = await actions.toggleProductEnabled(id);
+        if (error) {
+          alert('Error al cambiar el estado: ' + error.message);
+          return;
+        }
+
+        // Recarga la página para reflejar el cambio
+        window.location.reload();
+      });
+    });
+  });
+</script>

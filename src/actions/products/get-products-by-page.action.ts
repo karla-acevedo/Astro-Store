@@ -2,22 +2,26 @@ import type { ProductWithImages } from '@/interfaces';
 import { defineAction } from 'astro:actions';
 import { z } from 'astro:schema';
 
-import { count, db, eq, Product, ProductImage, sql } from 'astro:db';
+import { count, db, Product, ProductImage, sql } from 'astro:db';
 
 export const getProductsByPage = defineAction({
   accept: 'json',
   input: z.object({
     page: z.number().optional().default(1),
     limit: z.number().optional().default(12),
+    includeDisabled: z.boolean().optional().default(false),
   }),
-  handler: async ({ page, limit }) => {
+  handler: async ({ page, limit, includeDisabled }) => {
     page = page <= 0 ? 1 : page;
 
-    const [totalRecords] = await db.select({ count: count() }).from(Product);
-    const totalPages = Math.ceil(totalRecords.count / limit);
+    const whereEnabled = includeDisabled ? sql`` : sql`WHERE a.enabled = 1`;
 
-    if (page > totalPages) {
-      // page = totalPages;
+    const totalQuery = sql`SELECT count(*) as count FROM ${Product} a ${whereEnabled}`;
+    const { rows: totalRows } = await db.run(totalQuery);
+    const totalCount = Number(totalRows[0].count) || 0;
+    const totalPages = Math.ceil(totalCount / limit);
+
+    if (totalPages > 0 && page > totalPages) {
       return {
         products: [] as ProductWithImages[],
         totalPages: totalPages,
@@ -25,13 +29,14 @@ export const getProductsByPage = defineAction({
     }
 
     const productsQuery = sql`
-select a.*,
-( select GROUP_CONCAT(image,',') from 
-	( select * from ${ProductImage} where productId = a.id limit 2 )
- ) as images
-from ${Product} a
-LIMIT ${limit} OFFSET ${(page - 1) * limit};
-`;
+      SELECT a.*,
+        ( SELECT GROUP_CONCAT(image, ',') FROM
+          ( SELECT * FROM ${ProductImage} WHERE productId = a.id LIMIT 2 )
+        ) AS images
+      FROM ${Product} a
+      ${whereEnabled}
+      LIMIT ${limit} OFFSET ${(page - 1) * limit};
+    `;
     const { rows } = await db.run(productsQuery);
 
     const products = rows.map((product) => {
@@ -41,16 +46,9 @@ LIMIT ${limit} OFFSET ${(page - 1) * limit};
       };
     }) as unknown as ProductWithImages[];
 
-    // const products = await db
-    //   .select()
-    //   .from(Product)
-    //   .innerJoin(ProductImage, eq(Product.id, ProductImage.productId))
-    //   .limit(limit)
-    //   .offset((page - 1) * 12);
-
     return {
-      products: products, // rows as unknown as ProductWithImages[],
-      totalPages: totalPages,
+      products,
+      totalPages,
     };
   },
 });

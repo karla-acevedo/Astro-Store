@@ -7,7 +7,7 @@ const User = defineTable({
     email: column.text({ unique: true }),
     password: column.text(),
     createdAt: column.date({ default: new Date() }),
-    role: column.text({ references: () => Role.columns.id }), // admin, user, super-user
+    role: column.text({ references: () => Role.columns.id }),
   },
 });
 
@@ -18,7 +18,6 @@ const Role = defineTable({
   },
 });
 
-// Productos
 const Product = defineTable({
   columns: {
     id: column.text({ primaryKey: true }),
@@ -31,7 +30,7 @@ const Product = defineTable({
     tags: column.text(),
     title: column.text(),
     type: column.text(),
-
+    enabled: column.boolean({ default: true }),
     user: column.text({ references: () => User.columns.id }),
   },
 });
@@ -44,12 +43,37 @@ const ProductImage = defineTable({
   },
 });
 
-// https://astro.build/db/config
+const Order = defineTable({
+  columns: {
+    id: column.text({ primaryKey: true }),
+    userId: column.text({ references: () => User.columns.id }),
+    subtotal: column.number(),
+    tax: column.number(),
+    total: column.number(),
+    status: column.text({ default: 'paid' }),
+    createdAt: column.date({ default: new Date() }),
+  },
+});
+
+const OrderItem = defineTable({
+  columns: {
+    id: column.text({ primaryKey: true }),
+    orderId: column.text({ references: () => Order.columns.id }),
+    productId: column.text({ references: () => Product.columns.id }),
+    title: column.text(),
+    price: column.number(),
+    quantity: column.number(),
+    size: column.text(),
+  },
+});
+
 export default defineDb({
   tables: {
     User,
     Role,
     Product,
     ProductImage,
+    Order,
+    OrderItem,
   },
 });

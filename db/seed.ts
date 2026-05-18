@@ -12,8 +12,8 @@ export default async function seed() {
 
   const johnDoe = {
     id: 'ABC-123-JOHN', //  UUID(),
-    name: 'John Doe',
-    email: 'john.doe@google.com',
+    name: 'Karla Acevedo',
+    email: 'karlaacevedo160@gmail.com',
     password: bcrypt.hashSync('123456'),
     role: 'admin',
   };
